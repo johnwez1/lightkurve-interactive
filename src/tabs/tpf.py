@@ -34,38 +34,32 @@ def render_tab1_tpf():
                 mask_type_opts.append("Pipeline Mask")
             mask_type = st.radio("Aperture Selection", mask_type_opts, key="tpf_mask_type")
             
+            ref_pix = 'center'
             if mask_type == "Threshold Mask":
-                threshold = st.slider("Aperture Threshold (Sigma)", min_value=1.0, max_value=15.0, value=3.0, step=0.5)
-                target_mask = tpf.create_threshold_mask(threshold=threshold)
+                threshold = st.slider("Aperture Threshold (Sigma)", min_value=1.0, max_value=15.0, value=3.0, step=0.5, key="tpf_sig")
+                region_opt = st.selectbox("Contiguous Region Selection", ["Center Region", "All Regions Above Threshold"], key="tpf_region_sel")
+                ref_pix = 'center' if region_opt == "Center Region" else None
+                target_mask = tpf.create_threshold_mask(threshold=threshold, reference_pixel=ref_pix)
             else:
+                threshold = 3.0
                 target_mask = tpf.pipeline_mask
                 
-            subtract_bkg = st.checkbox("Subtract Background Photometry", value=True, key="tpf_bkg")
             st.write(f"Target Aperture Pixels: **{target_mask.sum()}**")
             if target_mask.sum() == 0:
                 st.warning("Aperture threshold produced 0 pixels. Lower the threshold value.")
-
-            frame_idx = st.slider("Inspect Cadence Frame", min_value=0, max_value=max(0, len(tpf)-1), value=0, key="tpf_frame")
 
             st.markdown("---")
             st.write("**Aperture Light Curve Extraction**")
 
             def on_extract(new_obj_id):
-                raw_lc = tpf.to_lightcurve(aperture_mask=target_mask)
-                if subtract_bkg:
-                    bkg_mask = ~target_mask
-                    if bkg_mask.sum() > 0:
-                        bkg_lc = tpf.to_lightcurve(aperture_mask=bkg_mask)
-                        bkg_per_pixel = bkg_lc.flux / bkg_mask.sum()
-                        bkg_total = bkg_per_pixel * target_mask.sum()
-                        extracted_lc = raw_lc.copy()
-                        extracted_lc['flux'] = raw_lc.flux - bkg_total
-                    else:
-                        extracted_lc = raw_lc
-                else:
-                    extracted_lc = raw_lc
+                extracted_lc = tpf.to_lightcurve(aperture_mask=target_mask)
                 
-                mask_str = f"{selected_tpf_id}.create_threshold_mask(threshold={threshold})" if mask_type == "Threshold Mask" else f"{selected_tpf_id}.pipeline_mask"
+                if mask_type == "Threshold Mask":
+                    ref_arg = ", reference_pixel=None" if ref_pix is None else ""
+                    mask_str = f"{selected_tpf_id}.create_threshold_mask(threshold={threshold}{ref_arg})"
+                else:
+                    mask_str = f"{selected_tpf_id}.pipeline_mask"
+
                 call_info = {
                     "parent_ids": [selected_tpf_id],
                     "method_name": "to_lightcurve",
@@ -77,10 +71,20 @@ def render_tab1_tpf():
             render_action_form("Extract", f"lc_extracted_{selected_tpf_id}", "tpf_ext", on_extract, disabled=(target_mask.sum() == 0))
                 
         with col2:
-            fig, ax = plt.subplots(figsize=(6, 5))
-            tpf.plot(ax=ax, frame=frame_idx, aperture_mask=target_mask, mask_color='red')
-            st.pyplot(fig)
-            plt.close(fig)
+            plot_container = st.container()
+
+            col_scale, col_frame = st.columns([1, 2])
+            with col_scale:
+                plot_scale = st.selectbox("Pixel Plot Scale", ["linear", "log", "sqrt"], key="tpf_scale")
+            with col_frame:
+                frame_idx = st.slider("Inspect Cadence Frame", min_value=0, max_value=max(0, len(tpf)-1), value=0, key="tpf_frame")
+
+            with plot_container:
+                fig, ax = plt.subplots(figsize=(6, 5))
+                tpf.plot(ax=ax, frame=frame_idx, aperture_mask=target_mask, scale=plot_scale, mask_color='red')
+                st.pyplot(fig)
+                plt.close(fig)
+
             render_add_to_collection_block(selected_tpf_id, "add_tpf")
 
     else: 
@@ -99,19 +103,24 @@ def render_tab1_tpf():
         col1, col2 = st.columns([1, 2])
         with col1:
             threshold = st.slider("Aperture Threshold (Sigma)", min_value=1.0, max_value=15.0, value=3.0, step=0.5, key="tpfc_sig")
-            target_mask = selected_sub_tpf.create_threshold_mask(threshold=threshold)
+            region_opt = st.selectbox("Contiguous Region Selection", ["Center Region", "All Regions Above Threshold"], key="tpfc_region_sel")
+            ref_pix = 'center' if region_opt == "Center Region" else None
+            target_mask = selected_sub_tpf.create_threshold_mask(threshold=threshold, reference_pixel=ref_pix)
+            
+            st.write(f"Selected Sub-TPF Target Aperture Pixels: **{target_mask.sum()}**")
 
             st.markdown("---")
             st.write("**Batch Collection Operations**")
             
             def on_batch_extract(lcc_id):
                 with st.spinner("Extracting light curves across collection..."):
-                    lcs = [tpf.to_lightcurve(aperture_mask=tpf.create_threshold_mask(threshold=threshold)) for tpf in tpfc]
+                    lcs = [item.to_lightcurve(aperture_mask=item.create_threshold_mask(threshold=threshold, reference_pixel=ref_pix)) for item in tpfc]
                     lcc = lk.LightCurveCollection(lcs)
+                    ref_arg = ", reference_pixel=None" if ref_pix is None else ""
                     call_info = {
                         "parent_ids": [selected_tpfc_id],
                         "method_name": "to_lightcurve",
-                        "kwargs": {"aperture_mask": f"item.create_threshold_mask(threshold={threshold})"},
+                        "kwargs": {"aperture_mask": f"item.create_threshold_mask(threshold={threshold}{ref_arg})"},
                         "is_batch": True
                     }
                     register_object(lcc_id, lcc, f"LCC extracted from {selected_tpfc_id}", parents=[selected_tpfc_id], operation="Collection Aperture Extraction", call_info=call_info)
@@ -120,9 +129,19 @@ def render_tab1_tpf():
             render_action_form("Batch Extract", f"lcc_extracted_{selected_tpfc_id}", "tpfc_ext", on_batch_extract)
             
         with col2:
-            fig, ax = plt.subplots(figsize=(6, 5))
-            selected_sub_tpf.plot(ax=ax, frame=0, aperture_mask=target_mask, mask_color='red')
-            ax.set_title(item_labels[sub_idx])
-            st.pyplot(fig)
-            plt.close(fig)
+            plot_container = st.container()
+
+            col_scale, col_frame = st.columns([1, 2])
+            with col_scale:
+                plot_scale_tpfc = st.selectbox("Pixel Plot Scale", ["linear", "log", "sqrt"], key="tpfc_scale")
+            with col_frame:
+                frame_idx = st.slider("Inspect Cadence Frame", min_value=0, max_value=max(0, len(selected_sub_tpf)-1), value=0, key="tpfc_frame")
+
+            with plot_container:
+                fig, ax = plt.subplots(figsize=(6, 5))
+                selected_sub_tpf.plot(ax=ax, frame=frame_idx, aperture_mask=target_mask, scale=plot_scale_tpfc, mask_color='red')
+                ax.set_title(item_labels[sub_idx])
+                st.pyplot(fig)
+                plt.close(fig)
+
             render_add_to_collection_block(selected_tpfc_id, "add_tpfc")
