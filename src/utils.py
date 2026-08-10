@@ -75,7 +75,9 @@ def compute_code_snippet(obj_id: str, meta: dict) -> str:
     if not call_info:
         return f"# {obj_id} = ... ({meta.get('operation', 'Created')})"
 
-    # Case 1: SearchResult Root Object
+    if "custom_code" in call_info:
+        return call_info["custom_code"]
+
     if "search_meta" in call_info:
         sm = call_info["search_meta"]
         s_func = sm["search_func"]

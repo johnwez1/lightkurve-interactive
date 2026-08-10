@@ -1,8 +1,19 @@
 import urllib.request
 import xml.etree.ElementTree as ET
 import re
+import time
 import streamlit as st
 import lightkurve as lk
+
+def _safe_lk_search(search_fn, target, **kwargs):
+    for attempt in range(2):
+        try:
+            return search_fn(target, **kwargs)
+        except Exception as e:
+            if attempt == 1:
+                st.error(f"MAST Remote Service Error: {e}")
+                return None
+            time.sleep(1)
 
 @st.cache_resource(show_spinner=False)
 def search_data(target: str, sequence_nums: list[int] | int | None, mission: str | None, author: str | None, data_mode: str):
@@ -22,58 +33,63 @@ def search_data(target: str, sequence_nums: list[int] | int | None, mission: str
     lk_kwargs = dict(kwargs)
     del lk_kwargs["target"]
 
-    if data_mode == "Pre-processed Light Curve":
-        if seq_val is not None:
-            if mission == "Kepler":
-                search = lk.search_lightcurve(target, quarter=seq_val, **lk_kwargs)
-                kwargs["quarter"] = seq_val
-            elif mission == "K2":
-                search = lk.search_lightcurve(target, campaign=seq_val, **lk_kwargs)
-                kwargs["campaign"] = seq_val
-            elif mission == "TESS":
-                search = lk.search_lightcurve(target, sector=seq_val, **lk_kwargs)
-                kwargs["sector"] = seq_val
-            else:
-                search = lk.search_lightcurve(target, sector=seq_val, **lk_kwargs)
-                kwargs["sector"] = seq_val
-                if len(search) == 0:
-                    search = lk.search_lightcurve(target, quarter=seq_val, **lk_kwargs)
+    search = None
+    try:
+        if data_mode == "Pre-processed Light Curve":
+            if seq_val is not None:
+                if mission == "Kepler":
+                    search = _safe_lk_search(lk.search_lightcurve, target, quarter=seq_val, **lk_kwargs)
                     kwargs["quarter"] = seq_val
-                if len(search) == 0:
-                    search = lk.search_lightcurve(target, campaign=seq_val, **lk_kwargs)
+                elif mission == "K2":
+                    search = _safe_lk_search(lk.search_lightcurve, target, campaign=seq_val, **lk_kwargs)
                     kwargs["campaign"] = seq_val
-        else:
-            search = lk.search_lightcurve(target, **lk_kwargs)
-
-    elif data_mode == "Official Target Pixel File":
-        if seq_val is not None:
-            if mission == "Kepler":
-                search = lk.search_targetpixelfile(target, quarter=seq_val, **lk_kwargs)
-                kwargs["quarter"] = seq_val
-            elif mission == "K2":
-                search = lk.search_targetpixelfile(target, campaign=seq_val, **lk_kwargs)
-                kwargs["campaign"] = seq_val
-            elif mission == "TESS":
-                search = lk.search_targetpixelfile(target, sector=seq_val, **lk_kwargs)
-                kwargs["sector"] = seq_val
+                elif mission == "TESS":
+                    search = _safe_lk_search(lk.search_lightcurve, target, sector=seq_val, **lk_kwargs)
+                    kwargs["sector"] = seq_val
+                else:
+                    search = _safe_lk_search(lk.search_lightcurve, target, sector=seq_val, **lk_kwargs)
+                    kwargs["sector"] = seq_val
+                    if search is not None and len(search) == 0:
+                        search = _safe_lk_search(lk.search_lightcurve, target, quarter=seq_val, **lk_kwargs)
+                        kwargs["quarter"] = seq_val
+                    if search is not None and len(search) == 0:
+                        search = _safe_lk_search(lk.search_lightcurve, target, campaign=seq_val, **lk_kwargs)
+                        kwargs["campaign"] = seq_val
             else:
-                search = lk.search_targetpixelfile(target, sector=seq_val, **lk_kwargs)
-                kwargs["sector"] = seq_val
-                if len(search) == 0:
-                    search = lk.search_targetpixelfile(target, quarter=seq_val, **lk_kwargs)
-                    kwargs["quarter"] = seq_val
-                if len(search) == 0:
-                    search = lk.search_targetpixelfile(target, campaign=seq_val, **lk_kwargs)
-                    kwargs["campaign"] = seq_val
-        else:
-            search = lk.search_targetpixelfile(target, **lk_kwargs)
+                search = _safe_lk_search(lk.search_lightcurve, target, **lk_kwargs)
 
-    else:
-        tc_kwargs = {}
-        if seq_val is not None:
-            tc_kwargs["sector"] = seq_val
-            kwargs["sector"] = seq_val
-        search = lk.search_tesscut(target, **tc_kwargs)
+        elif data_mode == "Official Target Pixel File":
+            if seq_val is not None:
+                if mission == "Kepler":
+                    search = _safe_lk_search(lk.search_targetpixelfile, target, quarter=seq_val, **lk_kwargs)
+                    kwargs["quarter"] = seq_val
+                elif mission == "K2":
+                    search = _safe_lk_search(lk.search_targetpixelfile, target, campaign=seq_val, **lk_kwargs)
+                    kwargs["campaign"] = seq_val
+                elif mission == "TESS":
+                    search = _safe_lk_search(lk.search_targetpixelfile, target, sector=seq_val, **lk_kwargs)
+                    kwargs["sector"] = seq_val
+                else:
+                    search = _safe_lk_search(lk.search_targetpixelfile, target, sector=seq_val, **lk_kwargs)
+                    kwargs["sector"] = seq_val
+                    if search is not None and len(search) == 0:
+                        search = _safe_lk_search(lk.search_targetpixelfile, target, quarter=seq_val, **lk_kwargs)
+                        kwargs["quarter"] = seq_val
+                    if search is not None and len(search) == 0:
+                        search = _safe_lk_search(lk.search_targetpixelfile, target, campaign=seq_val, **lk_kwargs)
+                        kwargs["campaign"] = seq_val
+            else:
+                search = _safe_lk_search(lk.search_targetpixelfile, target, **lk_kwargs)
+
+        else:
+            tc_kwargs = {}
+            if seq_val is not None:
+                tc_kwargs["sector"] = seq_val
+                kwargs["sector"] = seq_val
+            search = _safe_lk_search(lk.search_tesscut, target, **tc_kwargs)
+    except Exception as e:
+        st.error(f"MAST Search failed: {e}")
+        return None
 
     if search is not None and len(search) > 0:
         search.search_kwargs = kwargs
@@ -107,24 +123,31 @@ def download_from_search(search_result, indices: list[int] | None, quality_bitma
     is_tesscut = is_tesscut_search(sub_sr)
     c_size = int(cutout_size) if cutout_size else 15
     
-    if len(sub_sr) == 1:
-        if is_tesscut:
-            try:
-                item = sub_sr[0].download(cutout_size=c_size, quality_bitmask=bitmask_val)
-            except TypeError:
-                item = sub_sr[0].download(quality_bitmask=bitmask_val)
-        else:
-            item = sub_sr[0].download(quality_bitmask=bitmask_val)
-        return item
-    else:
-        if is_tesscut:
-            try:
-                coll = sub_sr.download_all(cutout_size=c_size, quality_bitmask=bitmask_val)
-            except TypeError:
-                coll = sub_sr.download_all(quality_bitmask=bitmask_val)
-        else:
-            coll = sub_sr.download_all(quality_bitmask=bitmask_val)
-        return coll
+    for attempt in range(2):
+        try:
+            if len(sub_sr) == 1:
+                if is_tesscut:
+                    try:
+                        item = sub_sr[0].download(cutout_size=c_size, quality_bitmask=bitmask_val)
+                    except TypeError:
+                        item = sub_sr[0].download(quality_bitmask=bitmask_val)
+                else:
+                    item = sub_sr[0].download(quality_bitmask=bitmask_val)
+                return item
+            else:
+                if is_tesscut:
+                    try:
+                        coll = sub_sr.download_all(cutout_size=c_size, quality_bitmask=bitmask_val)
+                    except TypeError:
+                        coll = sub_sr.download_all(quality_bitmask=bitmask_val)
+                else:
+                    coll = sub_sr.download_all(quality_bitmask=bitmask_val)
+                return coll
+        except Exception as e:
+            if attempt == 1:
+                st.error(f"MAST Download Error: {e}")
+                return None
+            time.sleep(1)
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def fetch_arxiv_news_feed():

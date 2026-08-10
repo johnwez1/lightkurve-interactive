@@ -100,7 +100,11 @@ def render_sidebar():
         if st.button("Search MAST Archives", type="primary", use_container_width=True):
             with st.spinner("Executing MAST Search (Step 0)..."):
                 seq_param = selected_seqs if len(selected_seqs) > 0 else None
-                sr = search_data(target_name, seq_param, mission, author, data_mode)
+                try:
+                    sr = search_data(target_name, seq_param, mission, author, data_mode)
+                except Exception as e:
+                    sr = None
+                    st.error(f"MAST Search error: {e}")
                 
                 if sr is not None:
                     clean_name = target_name.replace(" ", "_").replace("-", "_")
