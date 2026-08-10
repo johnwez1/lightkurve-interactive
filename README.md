@@ -2,6 +2,8 @@
 
 An interactive web application built with **Streamlit** and the **Lightkurve** library for exploring and processing light curves from TESS, Kepler, and K2.
 
+![Lightkurve Interactive Workspace](images/lk_interactive_0.png)
+
 ---
 
 ## Key Features
@@ -73,6 +75,9 @@ The app will open automatically in your browser at `http://localhost:8501`.
 4. (Optional) Inspect pixel cutouts and extract custom aperture light curves in **1. TPF**.
 5. Navigate to **2. Light Curve**, adjust parameters (outlier removal, flattening, binning), and click **Clean**.
 6. Navigate to **3. Periodogram**, set method (BLS or Lomb-Scargle) and period bounds, and click **Compute Periodogram** to find candidate signals.
+
+![Periodogram Analysis](images/lk_interactive_1.png)
+
 7. Navigate to **4. Phase Folding** to inspect phase-folded light curve profiles.
 8. Click **Add Plot(s) to Collection** under any rendered figure to save and view dashboard cards in **5. Plot Collections**.
 
