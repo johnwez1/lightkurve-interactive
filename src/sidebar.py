@@ -1,5 +1,5 @@
 import streamlit as st
-from src.api import search_data, fetch_nasa_news_feed, fetch_arxiv_news_feed
+from src.api import search_data, fetch_emac_news_feed, fetch_arxiv_news_feed
 from src.registry import register_object
 
 @st.dialog("Pipeline Execution Code", width="large")
@@ -151,8 +151,8 @@ def render_sidebar():
             st.write("No recent arXiv papers found with target catalog identifiers.")
 
     # 3. NASA News Expander
-    with st.sidebar.expander("NASA News Releases", expanded=False):
-        news_items = fetch_nasa_news_feed()
+    with st.sidebar.expander("EMAC News", expanded=False):
+        news_items = fetch_emac_news_feed()
         if news_items:
             with st.container(height=500, border=False):
                 for item in news_items:
@@ -161,7 +161,7 @@ def render_sidebar():
                         st.caption(item['pubDate'])
                     st.markdown("---")
         else:
-            st.write("Unable to fetch NASA RSS feed.")
+            st.write("Unable to fetch EMAC RSS feed.")
 
     # 4. Objects & Code Expander (at bottom)
     with st.sidebar.expander("Objects & Code", expanded=False):

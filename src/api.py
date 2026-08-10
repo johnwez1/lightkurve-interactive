@@ -161,8 +161,8 @@ def fetch_arxiv_news_feed():
         return []
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def fetch_nasa_news_feed():
-    url = 'https://www.nasa.gov/news-release/feed/'
+def fetch_emac_news_feed():
+    url = 'https://emac.gsfc.nasa.gov/news/rss/'
     try:
         req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
         with urllib.request.urlopen(req, timeout=5) as resp:
