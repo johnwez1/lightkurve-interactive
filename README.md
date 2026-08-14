@@ -2,7 +2,7 @@
 
 An interactive web application built with **Streamlit** and the **Lightkurve** library for exploring and processing light curves from TESS, Kepler, and K2.
 
-![Lightkurve Interactive Workspace](images/lk_interactive_0.png)
+![Lightkurve Interactive Workspace](images/lk_interactive_lc.png)
 
 ---
 
@@ -67,19 +67,35 @@ The app will open automatically in your browser at `http://localhost:8501`.
 
 ---
 
-## Quick Example Workflow
+## Quick Example Workflow (Kepler-69 Reference)
 
-1. Open the sidebar **Archive Search** panel.
-2. Select **Data Mode** (e.g., `Pre-processed Light Curve`), set Target Name: `AU Mic`, Mission: `TESS`, Sector Numbers: `1`, and click **Search MAST Archives**.
-3. In **0. Search Results**, select search result entries and click **Download**.
-4. (Optional) Inspect pixel cutouts and extract custom aperture light curves in **1. TPF**.
-5. Navigate to **2. Light Curve**, adjust parameters (outlier removal, flattening, binning), and click **Clean**.
-6. Navigate to **3. Periodogram**, set method (BLS or Lomb-Scargle) and period bounds, and click **Compute Periodogram** to find candidate signals.
+1. **Archive Search & Data Selection:**
+   Open the sidebar **Archive Search** panel, set Target Name to `Kepler-69`, select Mission `Kepler`, and click **Search MAST Archives**. Select search result entries across quarters in **0. Search Results** and click **Download** to load them into memory.
 
-![Periodogram Analysis](images/lk_interactive_1.png)
+   ![Archive Search & Data Selection](images/lk_interactive_k69_data.png)
 
-7. Navigate to **4. Phase Folding** to inspect phase-folded light curve profiles.
-8. Click **Add Plot(s) to Collection** under any rendered figure to save and view dashboard cards in **5. Plot Collections**.
+2. **Inspect Raw Light Curves:**
+   Navigate to **2. Light Curve** to inspect all downloaded quarterly raw light curves for Kepler-69.
+
+   ![Raw Light Curves Overview](images/lk_interactive_k69_all_light_curves.png)
+
+3. **Stitch & Process Light Curve:**
+   Stitch multiple quarters into a continuous light curve, apply outlier removal via sigma clipping, and detrend using Savitzky-Golay filtering (`flatten`) or normalization (`normalize`) to isolate transit signals.
+
+   ![Stitched & Processed Light Curve](images/lk_interactive_k69_stitch_clean.png)
+
+4. **Periodogram Analysis:**
+   Navigate to **3. Periodogram**, select the periodogram method (e.g., Box Least Squares / BLS), set period bounds, and click **Compute Periodogram** to search for candidate transit periods and reference epochs ($t_0$).
+
+   ![Periodogram Analysis](images/lk_interactive_k69_periodogram.png)
+
+5. **Phase Folding:**
+   Navigate to **4. Phase Folding** to fold the cleaned light curve on detected candidate periods with phase binning to inspect phase-folded transit profile depth and shape.
+
+   ![Phase Folding](images/lk_interactive_k69_fold.png)
+
+6. **Plot Collections & Export:**
+   Click **Add Plot(s) to Collection** under any rendered figure to save and view dashboard cards in **5. Plot Collections**, or export executable Python scripts.
 
 ---
 
